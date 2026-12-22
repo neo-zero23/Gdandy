@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.neo_zero23.gdandy</id>
+  <name>Gdandy</name>
+  <name xml:lang="es">Gdandy</name>
+  <summary>A lightweight graphical installer for RPM packages</summary>
+  <summary xml:lang="es">Un instalador gráfico ligero para paquetes RPM</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Gdandy (GNOME Dandified YUM) is a lightweight graphical installer for local RPM packages on Fedora and GNOME desktops.</p>
+    <p>It uses DNF to install, update, reinstall, or downgrade local RPM packages. It provides a file selector, operation progress, and access to the DNF log.</p>
+    <p xml:lang="es">Gdandy (GNOME Dandified YUM) es un instalador gráfico ligero para paquetes RPM locales en Fedora y escritorios GNOME.</p>
+    <p xml:lang="es">Utiliza DNF para instalar, actualizar, reinstalar o cambiar a una versión anterior de paquetes RPM locales. Incluye un selector de archivos, progreso de la operación y acceso al registro de DNF.</p>
+  </description>
+  <launchable type="desktop-id">gdandy.desktop</launchable>
+  <url type="homepage">https://github.com/neo-zero23/Gdandy</url>
+  <url type="bugtracker">https://github.com/neo-zero23/Gdandy/issues</url>
+  <url type="vcs-browser">https://github.com/neo-zero23/Gdandy</url>
+  <categories>
+    <category>Utility</category>
+    <category>PackageManager</category>
+  </categories>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Gdandy welcome screen</caption>
+      <caption xml:lang="es">Pantalla de bienvenida de Gdandy</caption>
+      <image type="source" width="480" height="276">https://raw.githubusercontent.com/neo-zero23/Gdandy/main/screenshots/welcome.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Installation progress</caption>
+      <caption xml:lang="es">Progreso de instalación</caption>
+      <image type="source" width="438" height="224">https://raw.githubusercontent.com/neo-zero23/Gdandy/main/screenshots/progress.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>DNF operation log</caption>
+      <caption xml:lang="es">Registro de la operación de DNF</caption>
+      <image type="source" width="631" height="380">https://raw.githubusercontent.com/neo-zero23/Gdandy/main/screenshots/Log_screen.png</image>
+    </screenshot>
+  </screenshots>
+  <keywords>
+  <keyword>RPM</keyword>
+    <keyword>DNF</keyword>
+    <keyword>Fedora</keyword>
+    <keyword>Package installer</keyword>
+    <keyword>Zenity</keyword>
+  </keywords>
+  <icon type="stock">gdandy</icon>
+  <provides>
+    <binary>gdandy</binary>
+  </provides>
+  <releases>
+    <release version="1.0.1" date="2026-12-22">
+      <description>
+        <p>Improved desktop integration and added AppStream metadata for software-center discovery.</p>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-12-21">
+      <description>
+        <p>Initial release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -18,7 +18,7 @@
 ## Installation
 
 ### From Releases (Recommended)
-1. Download the latest `.rpm` package from the [Releases](https://github.com) page.
+1. Download the latest `.rpm` package from the [Releases](https://github.com/neo-zero23/Gdandy/releases) page.
 2. Install it via terminal (or double-click it):
    ```bash
    sudo dnf install ./gdandy-*.noarch.rpm

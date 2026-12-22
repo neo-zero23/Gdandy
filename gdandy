@@ -1,0 +1,188 @@
+#!/bin/bash
+
+APP_NAME="Gdandy"
+ICON_NAME="gdandy"
+
+IDIOMA="${LC_MESSAGES:-$LANG}"
+IDIOMA="${IDIOMA%%_*}"
+
+case "$IDIOMA" in
+    es)
+        WELCOME_TEXT="<b>Bienvenido a $APP_NAME</b>\n\nSelecciona un archivo <b>.rpm</b> para instalarlo o actualizarlo en tu sistema."
+        BTN_SELECT_FILE="Seleccionar archivo RPM..."
+        SELECT_TITLE="Selecciona un paquete RPM"
+        FILTER_NAME="Paquetes RPM (*.rpm)"
+        ERR_TITLE="Error"
+        ERR_NO_FILE="No se encontró el archivo RPM."
+        MSG_ALREADY_TITLE="Paquete ya instalado"
+        MSG_ALREADY_TEXT="Este paquete ya está instalado en el sistema.\n¿Qué deseas hacer?"
+        BTN_REINSTALL="Reinstalar"
+        BTN_CANCEL="Cancelar"
+        MSG_INIT="Iniciando..."
+        MSG_INSTALLING="Procesando"
+        BTN_LOG="Ver log"
+        LOG_TITLE="Registro de operación (DNF)"
+        DONE_TITLE="Listo"
+        MSG_SUCCESS="¡La operación se completó correctamente!"
+        MSG_FAIL="Hubo un problema o cancelaste la operación."
+        ;;
+    *)
+        WELCOME_TEXT="<b>Welcome to $APP_NAME</b>\n\nChoose an <b>.rpm</b> file to install or update it on your system."
+        BTN_SELECT_FILE="Select RPM file..."
+        SELECT_TITLE="Select an RPM package"
+        FILTER_NAME="RPM packages (*.rpm)"
+        ERR_TITLE="Error"
+        ERR_NO_FILE="RPM file not found."
+        MSG_ALREADY_TITLE="Package already installed"
+        MSG_ALREADY_TEXT="This package is already installed on your system.\nWhat would you like to do?"
+        BTN_REINSTALL="Reinstall"
+        BTN_CANCEL="Cancel"
+        MSG_INIT="Starting..."
+        MSG_INSTALLING="Processing"
+        BTN_LOG="Show log"
+        LOG_TITLE="Operation log (DNF)"
+        DONE_TITLE="Done"
+        MSG_SUCCESS="The operation completed successfully!"
+        MSG_FAIL="There was a problem or you canceled the operation."
+        ;;
+esac
+
+# Si se abre sin argumentos (desde el menú de apps), muestra bienvenida + selector
+if [ -z "$1" ]; then
+    /usr/bin/zenity --info \
+        --title="$APP_NAME" \
+        --icon="$ICON_NAME" \
+        --text="$WELCOME_TEXT" \
+        --ok-label="$BTN_SELECT_FILE" \
+        --width=380 || exit 0
+
+    SELECCION=$(/usr/bin/zenity --file-selection \
+        --title="$SELECT_TITLE" \
+        --file-filter="$FILTER_NAME | *.rpm")
+
+    [ -z "$SELECCION" ] && exit 0
+    ARCHIVO=$(realpath "$SELECCION" 2>/dev/null)
+else
+    ARCHIVO=$(realpath "$1" 2>/dev/null)
+fi
+
+if [ -z "$ARCHIVO" ] || [ ! -f "$ARCHIVO" ]; then
+    /usr/bin/zenity --error --title="$ERR_TITLE" --text="$ERR_NO_FILE" --width=250
+    exit 1
+fi
+
+# Detecta nombre y versión exacta del RPM
+PAQUETE=$(rpm -qp --queryformat '%{NAME}' "$ARCHIVO" 2>/dev/null)
+NEVRA=$(rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$ARCHIVO" 2>/dev/null)
+NEVRA_SAFE=$(printf '%s' "$NEVRA" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+
+DNF_CMD="install"
+
+# Comprueba si ya existe en el sistema
+if rpm -q "$PAQUETE" >/dev/null 2>&1; then
+    if rpm -q "$NEVRA" >/dev/null 2>&1; then
+        /usr/bin/zenity --question \
+            --title="$MSG_ALREADY_TITLE" \
+            --text="$MSG_ALREADY_TEXT\n\n<b>$NEVRA_SAFE</b>" \
+            --ok-label="$BTN_REINSTALL" \
+            --cancel-label="$BTN_CANCEL" \
+            --width=360 || exit 0
+        DNF_CMD="reinstall"
+    else
+        VER_INSTALADA=$(rpm -q --queryformat '%{EPOCHNUM}:%{VERSION}:%{RELEASE}' "$PAQUETE" 2>/dev/null)
+        VER_ARCHIVO=$(rpm -qp --queryformat '%{EPOCHNUM}:%{VERSION}:%{RELEASE}' "$ARCHIVO" 2>/dev/null)
+        if python3 -c "import rpm, sys; sys.exit(0 if rpm.labelCompare(sys.argv[1].split(':'), sys.argv[2].split(':')) < 0 else 1)" "$VER_ARCHIVO" "$VER_INSTALADA" 2>/dev/null; then
+            DNF_CMD="downgrade"
+        fi
+    fi
+fi
+
+LOG_FILE=$(mktemp /tmp/gdandy.XXXXXX.log)
+STATUS_FILE=$(mktemp /tmp/gdandy.XXXXXX.status)
+trap 'rm -f "$LOG_FILE" "$STATUS_FILE"' EXIT
+
+# Ejecuta DNF en segundo plano
+(
+    pkexec dnf "$DNF_CMD" -y "$ARCHIVO" >"$LOG_FILE" 2>&1
+    echo $? >"$STATUS_FILE"
+) &
+DNF_PID=$!
+
+# 1. Barra de progreso mientras corre DNF
+ACCION=$(
+    (
+        echo "# $MSG_INSTALLING $(basename "$ARCHIVO")..."
+        sleep 0.8
+        while kill -0 "$DNF_PID" 2>/dev/null; do
+            sleep 0.3
+        done
+        echo "100"
+    ) | /usr/bin/zenity --progress \
+        --title="$APP_NAME" \
+        --text="$MSG_INIT" \
+        --pulsate \
+        --auto-close \
+        --no-cancel \
+        --extra-button="$BTN_LOG" \
+        --width=380
+)
+
+# 2. Si pulsaste "Ver log" mientras instalaba, sigue el log en vivo
+if [ "$ACCION" = "$BTN_LOG" ]; then
+    tail -n +1 -f "$LOG_FILE" --pid="$DNF_PID" 2>/dev/null | /usr/bin/zenity --text-info \
+        --title="$LOG_TITLE" \
+        --auto-scroll \
+        --font="Monospace 9" \
+        --width=650 \
+        --height=400
+fi
+
+wait "$DNF_PID" 2>/dev/null
+EXIT_CODE=$(cat "$STATUS_FILE" 2>/dev/null)
+
+# 3. Ventana final persistente (vuelve a "Listo" si revisas el log)
+if [ "${EXIT_CODE:-1}" -eq 0 ]; then
+    while true; do
+        VER_FINAL=$(/usr/bin/zenity --info \
+            --title="$DONE_TITLE" \
+            --icon="$ICON_NAME" \
+            --text="$MSG_SUCCESS" \
+            --extra-button="$BTN_LOG" \
+            --width=300)
+
+        if [ "$VER_FINAL" = "$BTN_LOG" ]; then
+            /usr/bin/zenity --text-info \
+                --title="$LOG_TITLE" \
+                --filename="$LOG_FILE" \
+                --font="Monospace 9" \
+                --width=650 \
+                --height=400
+        else
+            break
+        fi
+    done
+else
+    while true; do
+        ERR_DETAIL=$(tail -n 15 "$LOG_FILE" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+        VER_FINAL=$(/usr/bin/zenity --error \
+            --title="$ERR_TITLE" \
+            --text="$MSG_FAIL\n\n<tt>$ERR_DETAIL</tt>" \
+            --extra-button="$BTN_LOG" \
+            --width=500)
+
+        if [ "$VER_FINAL" = "$BTN_LOG" ]; then
+            /usr/bin/zenity --text-info \
+                --title="$LOG_TITLE" \
+                --filename="$LOG_FILE" \
+                --font="Monospace 9" \
+                --width=650 \
+                --height=400
+        else
+            break
+        fi
+    done
+    exit 1
+fi
+
+exit 0
+

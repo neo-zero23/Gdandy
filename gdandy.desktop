@@ -9,4 +9,4 @@ Type=Application
 Categories=System;PackageManager;Utility
 MimeType=application/x-rpm;
 Keywords=rpm;package;installer;dnf;fedora;
-
+StartupWMClass=zenity
